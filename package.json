@@ -1,0 +1,14 @@
+{
+  "name": "my-portfollio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild scene.js --minify --bundle --format=esm --outfile=assets/scene.min.js --legal-comments=eof"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

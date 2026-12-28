@@ -2,12 +2,13 @@ const $ = selector => document.querySelector(selector)
 const all = selector => [...document.querySelectorAll(selector)]
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const skills = [
-  ['JavaScript','javascript',9], ['React.js','react',9],
-  ['Node.js','nodedotjs',9], ['TypeScript','typescript',8],
+  ['JavaScript','javascript',9], ['React.js','react',8],
+  ['Node.js','nodedotjs',8], ['TypeScript','typescript',7],
   ['C++','cplusplus',8], ['Data Structures & Algorithms','tree',8],
-  ['Python','python',8], ['MongoDB','mongodb',8],
+  ['Python','python',7], ['MongoDB','mongodb',8],
   ['MySQL','mysql',7], ['Git & GitHub','git',9],
-  ['Docker','docker',7], ['PyTorch','pytorch',7]
+  ['Docker','docker',7], ['Linux','linux',7],
+  ['Networking','networking',7]
 ]
 const belt = [['React.js','react'],['Node.js','nodedotjs'],['JavaScript','javascript'],['C++','cplusplus'],['TypeScript','typescript'],['Python','python'],['MongoDB','mongodb'],['Next.js','nextdotjs'],['Docker','docker'],['FastAPI','fastapi'],['Git','git']]
 const projects = [
@@ -23,19 +24,20 @@ const projects = [
   },
   {
     type:'Local AI', action:'View on GitHub',
-    intro:'I implemented a 6.5-million-parameter Transformer in PyTorch and trained it locally. The public repository includes a small training demo.',
+    intro:'I implemented a 6.5-million-parameter Transformer and trained it locally. The public repository includes a small training demo.',
     details:['Built a byte-level tokenizer and six Transformer layers with grouped-query attention.','Added a cache for faster text generation and a FastAPI dashboard for chat and document search.','Tested saving and resuming training across CPU and GPU.']
   }
 ]
 $('#year').textContent = new Date().getFullYear()
-const icon = key => key === 'tree' ? '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4H5v4m7-4h7v4"/></svg>' : '<img alt="" src="assets/'+key+'.svg">'
+const colors = {react:'#51dafb',nodedotjs:'#86d967',javascript:'#ffde53',cplusplus:'#58abff',python:'#ffc35a',typescript:'#569fff',mongodb:'#52d88a',nextdotjs:'#f3f5ff',docker:'#48acff',fastapi:'#39d8c1',git:'#ff765b',mysql:'#71ceff',linux:'#f7ce67',networking:'#64d7fc',tree:'#c7a4ff'}
+const icon = key => key === 'tree' ? '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4H5v4m7-4h7v4"/></svg>' : '<i class="tech-icon" aria-hidden="true" style="--ink:'+colors[key]+';--shape:url(assets/'+key+'.svg)"></i>'
 const row = document.createElement('div')
 row.innerHTML = belt.map(([label,key]) => '<span>'+ icon(key) +label+'</span>').join('')
 const repeat = row.cloneNode(true)
 repeat.setAttribute('aria-hidden','true')
 $('.belt').append(row,repeat)
 $('.skills').innerHTML = skills.map(([label,key,score]) =>
-  '<div class="skill"><div><span class="brand">'+icon(key)+'</span>'+label+
+  '<div class="skill" style="--ink:'+colors[key]+'"><div><span class="brand">'+icon(key)+'</span>'+label+
   '<strong>'+score+'<span>/10</span></strong></div><div class="meter" aria-hidden="true"><i style="width:'+score*10+'%"></i></div></div>').join('')
 
 const menu = $('.menu')
@@ -73,7 +75,7 @@ all('[data-id]').forEach(button=>{
     $('#detailtitle').textContent = article.querySelector('h3').textContent
     $('dialog p').textContent = data.intro
     $('dialog ul').replaceChildren(...data.details.map(line=>{const li=document.createElement('li');li.textContent=line;return li}))
-    $('dialog a').href = article.querySelector('a').href
+    $('dialog a').href = article.querySelector('.project-link').href
     $('dialog a span').textContent = data.action
     dialog.showModal()
     dialog.scrollTop=0
