@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import './robot.js'
 
 // The page and its links work independently of the optional WebGL layer.
 const canvas = document.querySelector('.sky')
