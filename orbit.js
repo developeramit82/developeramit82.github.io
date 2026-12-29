@@ -15,7 +15,7 @@ root.innerHTML=`
 <link rel="stylesheet" href="assets/orbit.css?v=5">
 <button id="restore" hidden aria-label="Show Orbit">✦ Show Orbit</button>
 <div id="field" hidden><div id="bar"><strong>Catch Orbit</strong><b id="score"></b><span id="time"></span><button id="quit">Exit</button></div><div id="board"></div><p id="tip" aria-live="polite">Tap Orbit as many times as you can!</p></div>
-<button id="pet" aria-label="Chat with Orbit, Amit’s AI guide" aria-expanded="false" aria-controls="panel" style="visibility:hidden">
+<button id="pet" aria-label="Chat with Orbit, Amit’s AI assistant" aria-expanded="false" aria-controls="panel" style="visibility:hidden">
  <figure aria-hidden="true"><canvas data-mood="wave"></canvas><span class="flat">
  <svg viewBox="0 0 100 100" width="100%" height="100%">
  <defs><linearGradient id="pearl" x2=".24" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#abbdec"/></linearGradient></defs>
@@ -31,9 +31,9 @@ root.innerHTML=`
  <span id="bubble" hidden></span>
 </button>
 <section id="panel" role="dialog" aria-label="Orbit, portfolio guide" hidden>
- <header><button id="back" aria-label="Back to chat" hidden>‹</button><button id="portrait" aria-label="Make Orbit wave"></button><div><strong>Orbit</strong><span>Amit’s AI guide</span></div><button id="settings" aria-label="Motion and privacy settings">⚙</button><button id="close" aria-label="Close chat">×</button></header>
+ <header><button id="back" aria-label="Back to chat" hidden>‹</button><button id="portrait" aria-label="Make Orbit wave"></button><div><strong>Orbit</strong><span>Amit’s AI assistant</span></div><button id="settings" aria-label="Motion and privacy settings">⚙</button><button id="close" aria-label="Close chat">×</button></header>
  <div id="thread" class="scroll chat" role="log" aria-live="polite">
-  <p>Hi, I’m Orbit, Amit’s AI assistant! Ask about Amit, test my coding skills or ask for a joke. English, Hindi or Hinglish!</p>
+  <p>Hi, I’m Orbit, Amit’s AI assistant! I can show you his projects, tell you about his experience or help you get in touch with him.</p>
   <div class="choices"><button data-topic="about">Meet Amit</button><button data-topic="projects">Explore projects</button><button data-topic="skills">Skills</button><button data-topic="experience">Experience</button></div>
  </div>
  <div class="tools chat"><button id="talk">Talk to Amit</button><a download href="assets/Amit-Sharma-Resume.pdf?v=4">Résumé ↓</a><button id="play">Games</button><button id="dance">Dance</button><button id="trick">Tricks ✦</button></div>
@@ -861,7 +861,7 @@ function finish(done){
  const r=round;round=null;clearInterval(r.timer)
  const seconds=done?r.seconds:Math.min(r.seconds,Math.round((performance.now()-r.start)/1000))
  track('result','play',{round:r.round,game:r.type,score:r.score,seconds,done})
- $('#field').hidden=true;host.classList.remove('playing');pet.setAttribute('aria-label','Chat with Orbit, Amit’s AI guide')
+ $('#field').hidden=true;host.classList.remove('playing');pet.setAttribute('aria-label','Chat with Orbit, Amit’s AI assistant')
  page('main').inert=false;page('header').inert=false;page('footer').inert=false
  open()
  const key='best-'+r.type,best=Math.max(Number(read(key)),r.score);save(key,best)
