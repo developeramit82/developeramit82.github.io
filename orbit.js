@@ -12,7 +12,8 @@ const sid=read('id')||id()
 save('id',sid)
 const trackingBlocked=navigator.globalPrivacyControl||navigator.doNotTrack==='1'
 root.innerHTML=`
-<link rel="stylesheet" href="assets/orbit.css?v=3">
+<link rel="stylesheet" href="assets/orbit.css?v=4">
+<button id="restore" hidden aria-label="Show Orbit">✦ Show Orbit</button>
 <div id="field" hidden><div id="bar"><strong>Catch Orbit</strong><b id="score"></b><span id="time"></span><button id="quit">Exit</button></div><p id="tip">Tap Orbit as many times as you can!</p></div>
 <button id="pet" aria-label="Chat with Orbit, Amit’s AI guide" aria-expanded="false" aria-controls="panel" style="visibility:hidden">
  <figure aria-hidden="true"><canvas data-mood="wave"></canvas><span class="flat">
@@ -217,8 +218,18 @@ $('#back').onclick=()=>view('chat')
 $('#portrait').onclick=()=>mood('wave',2000)
 $('#settings').onclick=$('#notice').onclick=()=>view('options')
 $('#close').onclick=()=>{close();pet.focus({preventScroll:true})}
-$('#hide').onclick=()=>{save('hidden','1');close()}
-page('#orbit-options').onclick=()=>{save('hidden','0');open('options')}
+function restore(){
+ save('hidden','0');$('#restore').hidden=true;pet.hidden=false
+ page('#orbit-options').textContent='Orbit & privacy'
+ park();mood('wave',1800);bubble('I’m back!',1300);idleUntil=Date.now()+1200
+ pet.focus({preventScroll:true})
+}
+function showRestore(){
+ $('#restore').hidden=false;page('#orbit-options').textContent='Show Orbit'
+}
+$('#hide').onclick=()=>{save('hidden','1');close();showRestore();$('#restore').focus({preventScroll:true})}
+$('#restore').onclick=restore
+page('#orbit-options').onclick=()=>{if(read('hidden')==='1')restore();else open('options')}
 $('#dance').onclick=()=>{track('action','dance');mood('dance',3800);say(facts.dance)}
 thread.onclick=e=>{
  const k=e.target.dataset.topic
@@ -585,6 +596,7 @@ addEventListener('keydown',e=>{
 function start(){
  pet.style.visibility='visible'
  pet.hidden=read('hidden')==='1'
+ if(pet.hidden)showRestore()
  park()
  mood('wave',1900);bubble(motion()?'Hi, I’m Orbit!':'Tap me → Tricks',2800)
  setTimeout(wander,850)

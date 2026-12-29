@@ -5,7 +5,7 @@ function mount(canvas){
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'})
  if(!gl)return
  const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
- renderer.setSize(288,288,false)
+ renderer.setSize(224,224,false)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.1,30)
  camera.position.set(0,.13,8.9)
  const group=(parent,x=0,y=0,z=0)=>{
@@ -16,7 +16,7 @@ function mount(canvas){
  const ink=new T.MeshStandardMaterial({color:0x131f40,metalness:.35,roughness:.31})
  const violet=new T.MeshStandardMaterial({color:0x7659ed,metalness:.3,roughness:.26})
  const mint=new T.MeshBasicMaterial({color:0x61ffeb})
- const sphere=new T.SphereGeometry(1,40,26)
+ const sphere=new T.SphereGeometry(1,24,16)
  function part(p,x,y,z,a,b,c,m=pearl,geo=sphere){
   const o=new T.Mesh(geo,m);p.add(o);o.position.set(x,y,z);o.scale.set(a,b,c);return o
  }

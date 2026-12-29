@@ -56,6 +56,10 @@ p{color:var(--muted);line-height:1.75}
 .portrait{mask-image:linear-gradient(black 84%,#000c 92%,transparent 100%);position:absolute;width:min(51.5%,70svh + 4vw);min-width:46%;aspect-ratio:1;right:-2.7%;bottom:0;isolation:isolate;animation:arrive 1s ease both}
 .photo,.orbit,.aura,.rail,.spark{position:absolute}
 .photo{inset:auto 0 0;width:100%;height:100%;filter:saturate(.8) contrast(1.05) drop-shadow(-3px 1px 5px #67edff66) drop-shadow(4px 0 8px #af7cff66)}
+.photo{
+ -webkit-mask-image:linear-gradient(90deg,#000 80%,rgba(0,0,0,.94) 85%,rgba(0,0,0,.66) 90%,rgba(0,0,0,.22) 95%,transparent 99.5%);
+ mask-image:linear-gradient(90deg,#000 80%,rgba(0,0,0,.94) 85%,rgba(0,0,0,.66) 90%,rgba(0,0,0,.22) 95%,transparent 99.5%);
+}
 .orbit{inset:12% 8% 4%;transform:translate(var(--x,0px),var(--y,0px));transition:transform .65s ease-out}
 .aura,.rail{border-radius:50%}
 .aura{inset:3%;background:radial-gradient(ellipse at 48% 80%,#151631 15%,transparent 70%),linear-gradient(118deg,#42f1ec 0%,#2676cc 29%,#44369b 58%,#b571ff 90%);box-shadow:inset 16px 12px 54px #84cadf69,inset -13px 5px 42px #ef94ff70,0 0 80px #5967fa50;opacity:.78}

@@ -74,6 +74,7 @@ input[type=checkbox]{accent-color:var(--mint);width:17px;height:17px;vertical-al
  #thread{min-height:55px}
  #notice{margin:4px auto}
 }
+#restore{pointer-events:auto;position:absolute;right:12px;bottom:max(12px,env(safe-area-inset-bottom));border-radius:24px;padding:10px 14px;font-size:12px;background:#0e1e30ed;color:var(--mint);border:1px solid #477474;font-weight:750;box-shadow:0 3px 22px #0005}
 #pet{width:clamp(108px,9.4vw,146px)}
 @media(max-width:650px){#pet{width:94px}}
 @media(max-height:650px),(max-width:365px){

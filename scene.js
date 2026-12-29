@@ -120,7 +120,7 @@ function setup(){
   }))
   dust.frustumCulled=false
   scene.add(dust)
-  let visible=true,raf=0,prev=0
+  let visible=true,raf=0,prev=0,slow=0
   function draw(){
     renderer.render(scene,camera)
     hero.classList.add('webgl')
@@ -140,6 +140,9 @@ function setup(){
   function animate(now){
     const elapsed=now-prev
     if(elapsed>(innerWidth<=760?40:32)){
+      // Prioritize Orbit and scrolling if the graphics driver cannot sustain both scenes.
+      slow=elapsed>92?slow+1:Math.max(0,slow-1)
+      if(slow>=4)return
       prev=now
       uniforms.tick.value+=Math.min(elapsed,100)*.001
       uniforms.pointer.value.lerp(target,.085)
@@ -149,6 +152,8 @@ function setup(){
   }
   function resume(){
     cancelAnimationFrame(raf)
+    prev=performance.now()
+    slow=0
     if(!preferences.matches&&!document.hidden&&visible&&!gl.isContextLost())raf=requestAnimationFrame(animate)
   }
   new ResizeObserver(size).observe(hero)
