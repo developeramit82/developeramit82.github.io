@@ -74,7 +74,10 @@ input[type=checkbox]{accent-color:var(--mint);width:17px;height:17px;vertical-al
  #thread{min-height:55px}
  #notice{margin:4px auto}
 }
+#pet{width:clamp(108px,9.4vw,146px)}
+@media(max-width:650px){#pet{width:94px}}
 @media(max-height:650px),(max-width:365px){
+ #pet{width:82px}
  #lead{padding:10px 14px}
  #lead label,#lead p{margin:6px 0}
  #lead input:not([type=checkbox]),#lead textarea{padding:7px}

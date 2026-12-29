@@ -12,7 +12,7 @@ const sid=read('id')||id()
 save('id',sid)
 const trackingBlocked=navigator.globalPrivacyControl||navigator.doNotTrack==='1'
 root.innerHTML=`
-<link rel="stylesheet" href="assets/orbit.css?v=1">
+<link rel="stylesheet" href="assets/orbit.css?v=3">
 <div id="field" hidden><div id="bar"><strong>Catch Orbit</strong><b id="score"></b><span id="time"></span><button id="quit">Exit</button></div><p id="tip">Tap Orbit as many times as you can!</p></div>
 <button id="pet" aria-label="Chat with Orbit, Amit’s AI guide" aria-expanded="false" aria-controls="panel" style="visibility:hidden">
  <figure aria-hidden="true"><canvas data-mood="wave"></canvas><span class="flat">
@@ -59,15 +59,13 @@ const pet=$('#pet'),panel=$('#panel'),avatar=$('figure'),canvas=$('canvas'),thre
 dispatchEvent(new Event('orbit-ready'))
 $('#analytics').checked=!trackingBlocked&&read('privacy')!=='off'
 $('#analytics').disabled=!!trackingBlocked
-$('#motion').checked=!prefs.matches&&read('motion')!=='off'
-function motion(){return $('#motion').checked&&!prefs.matches}
+$('#motion').checked=read('motion')==='on'||(!prefs.matches&&read('motion')!=='off')
+function motion(){return $('#motion').checked}
 function syncMotion(){
- $('#motion').disabled=prefs.matches
- if(prefs.matches)$('#motion').checked=false
  canvas.dataset.still=String(!motion())
 }
 syncMotion()
-prefs.addEventListener('change',()=>{syncMotion();park()})
+prefs.addEventListener('change',()=>{$('#motion').checked=!prefs.matches;syncMotion();park()})
 $('#motion').onchange=e=>{save('motion',e.target.checked?'on':'off');syncMotion()}
 $('#analytics').onchange=e=>save('privacy',e.target.checked?'on':'off')
 async function api(kind,params={},signal){
@@ -328,7 +326,7 @@ function frame(ms,fn,token){
 function fly(a,b,ms,token,arc=36){
  const px=x,py=y
  return frame(ms,k=>{
-  const f=ease(k)
+ const f=ease(k)
   move(px+(a-px)*f,py+(b-py)*f-4*f*(1-f)*arc)
  },token)
 }
@@ -393,19 +391,84 @@ async function repair(el,token,hammer){
  await frame(1230,()=>{},token)
 }
 const projectButtons=()=>[...document.querySelectorAll('.project-actions button')].filter(visible)
+// A short powered climb leads into free fall. Match the recovery pose to the last impact.
+async function stumble(token,ledge,climb){
+ const edge=ledge?.getBoundingClientRect()
+ const dir=edge&&edge.right+size*.74>innerWidth?-1:1
+ const top=edge?edge.top-size*.9:innerHeight-size-58
+ const lip=edge?(dir>0?edge.right:edge.left)-size*.5:innerWidth*.49-size*.5
+ const drop=edge?Math.min(innerHeight-size-top-8,size*1.25):42
+ const start=lip-dir*Math.min(size*.82,innerWidth*.25)
+ const side=lip+dir*size*.48
+ canvas.dataset.dir=String(dir)
+ if(!await fly(climb?side:start,climb?top+drop:top,890,token))return
+ mood(climb?'climb':'walk')
+ if(!await frame(1050,k=>{
+  const u=ease(k)
+  move(climb?side+(lip-side)*u:start+(lip-start)*u,climb?top+drop*(1-u):top)
+ },token))return
+ mood('fall')
+ let vy=-66,vx=dir*size*.98,height=0,offset=0,elapsed=0,hits=0
+ let tilt=0,spin=3.45
+ if(!await frame(1120,k=>{
+  while(elapsed<1.12*k){
+   const dt=Math.min(1/120,k*1.12-elapsed);elapsed+=dt
+   vy+=1650*dt;height+=vy*dt;offset+=vx*dt
+   tilt+=spin*dt
+   if(tilt>=1){tilt=1;spin=-.72}
+   spin+=(1-tilt)*dt*8
+   if(height>=drop&&vy>0){
+    height=drop;vy=vy>37?-vy*.31:0;vx*=.56
+    if(!hits++)sparks(lip+offset+size*.5,top+drop+size*.82,6)
+   }
+  }
+  canvas.dataset.tilt=String(tilt);move(lip+offset,top+height)
+ },token))return
+ bubble('Oops!',720)
+ if(!await frame(380,()=>{},token))return
+ mood('rise')
+ if(!await frame(760,k=>{
+  canvas.dataset.tilt=String(tilt*(1-ease(k))-.13*Math.sin(Math.PI*k)**2)
+  move(lip+offset,top+drop-12*Math.sin(Math.PI*k))
+ },token))return
+ canvas.dataset.tilt='0';mood('wave');bubble('I’m okay!',1050)
+ await frame(1100,()=>{},token)
+}
+let manualIndex=0,cycle=[],lastProject='',idleUntil=0
+function nextAct(){
+ if(!cycle.length){
+  cycle=['rocket','hammer','climb','dance','push','spin','sit','slip','star','wave','invite']
+  if(trickIndex>0)for(let i=cycle.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1))
+   ;[cycle[i],cycle[j]]=[cycle[j],cycle[i]]
+  }
+ }
+ trickIndex++
+ return cycle.shift()
+}
 async function trick(manual=false){
  if(mode!=='free'||pet.hidden||busy||!motion()||document.hidden||page('dialog[open],nav.open'))return
- if(!manual&&(Date.now()-lastInput<2200||pet.matches(':hover,:focus-visible')))return
+ if(!manual&&(Date.now()-lastInput<550||Date.now()<idleUntil))return
  cancelTrick()
  busy=true
  const token=seq,home=[x,y],button=page('.actions .primary'),dot=page('h1 span')
  const available=projectButtons()
- const next=trickIndex++
- const choices=['sit','rocket','hammer','star','push','dance','spin','wave']
- const kind=manual?['hammer','rocket','push','star','dance'][next%5]:choices[next===0?0:Math.floor(Math.random()*choices.length)]
+ const kind=manual?['hammer','climb','rocket','slip','push','star','dance','spin'][manualIndex++%8]:nextAct()
+ pet.dataset.act=kind
  const r=Math.random(),far=x>innerWidth/2?12:innerWidth-size-12
  const project=available[Math.floor(Math.random()*available.length)]
- if(project&&(manual||r<.58)){
+ if(kind==='invite'){
+  const options=['CineMirror','Entwyne','CodeSaathi'].filter(n=>n!==lastProject)
+  lastProject=options[Math.floor(Math.random()*options.length)]
+  const dest=page('.actions .primary')
+  const pos=dest.getBoundingClientRect()
+  if(!await fly(visible(dest)?pos.left:far,visible(dest)?pos.top-size:innerHeight*.5,820,token))return
+  mood('wave');bubble('Explore '+lastProject+' ↘',1800)
+  await frame(1920,()=>{},token)
+ }else if(kind==='climb'||kind==='slip'){
+  const ledge=[button,...available].find(el=>visible(el)&&el.getBoundingClientRect().top<innerHeight-90)
+  await stumble(token,ledge,kind==='climb'&&!!ledge)
+ }else if(project&&(manual||['wave','sit','hammer','push'].includes(kind))){
   const pos=project.getBoundingClientRect()
   const name=project.closest('article').querySelector('h3').textContent
   if(!await fly(pos.right-size,pos.top-size,1050,token))return
@@ -414,15 +477,15 @@ async function trick(manual=false){
  }else if((kind==='push'||kind==='hammer')&&visible(kind==='push'?dot:button)&&innerHeight>(kind==='push'?dot:button).getBoundingClientRect().bottom+74){
   await repair(kind==='push'?dot:button,token,kind==='hammer')
  }else if(kind==='sit'&&(visible(button)||visible(dot))){
- const el=visible(dot)&&(!visible(button)||r<.55)?dot:button
+  const el=visible(dot)&&(!visible(button)||trickIndex<12||r<.55)?dot:button
   const p=el.getBoundingClientRect()
   if(!await fly(p.right-size*.8,p.top-size*.86,1200,token))return
   mood('sit')
   await frame(2350,()=>{},token)
  }else if(kind==='rocket'){
   mood('rocket')
-  if(!await fly(10,innerHeight-size-28,710,token,10))return
-  if(!await fly(innerWidth-size-8,Math.max(100,innerHeight*.28),1950,token,innerHeight*.13))return
+  if(!await fly(10,innerHeight-size-28,1050,token,40))return
+  if(!await fly(innerWidth-size-8,Math.max(100,innerHeight*.28),1560,token,innerHeight*.13))return
   mood('spin');await frame(1250,()=>{},token)
  }else{
   const by=innerHeight*(.28+r*.38)
@@ -434,15 +497,26 @@ async function trick(manual=false){
  }
  if(token!==seq)return
  mood('idle')
- if(await fly(...home,1150,token,15))park()
+ if(await fly(...home,790,token,15)){park();idleUntil=Date.now()+480+Math.random()*640}
 }
-$('#trick').onclick=()=>{track('action','trick');close();if(motion())trick(true);else bubble('Motion paused')}
-function wander(){setTimeout(()=>{trick();wander()},15000+Math.random()*11000)}
+$('#trick').onclick=()=>{
+ track('action','trick')
+ if(!motion()){$('#motion').checked=true;save('motion','on');syncMotion()}
+ close();trick(true)
+}
+function wander(){
+ if(mode==='free'&&!busy&&!document.hidden)trick().catch(()=>park())
+ setTimeout(wander,300)
+}
 function interrupt(){
  lastInput=Date.now()
  if(mode==='free'&&busy)park()
 }
-addEventListener('scroll',()=>{interrupt();if(mode==='free')park()},{passive:true})
+let scrollTick=0
+addEventListener('scroll',()=>{
+ lastInput=Date.now()
+ if(mode==='free'&&!scrollTick)scrollTick=requestAnimationFrame(()=>{scrollTick=0;park()})
+},{passive:true})
 addEventListener('resize',()=>{if(mode==='free')park();else if(mode==='game'){size=pet.offsetWidth;move(x,y)}})
 document.addEventListener('pointerdown',e=>{if(!e.composedPath().includes(host))interrupt()},true)
 document.addEventListener('focusin',e=>{if(e.target!==host)interrupt()})
@@ -512,8 +586,8 @@ function start(){
  pet.style.visibility='visible'
  pet.hidden=read('hidden')==='1'
  park()
- mood('wave',2900);bubble('Hi, I’m Orbit!',3800)
- setTimeout(()=>trick(),9100);wander()
+ mood('wave',1900);bubble(motion()?'Hi, I’m Orbit!':'Tap me → Tricks',2800)
+ setTimeout(wander,850)
 }
 const css=$('link')
 if(css.sheet)start()

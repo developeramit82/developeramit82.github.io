@@ -115,12 +115,11 @@ function mount(canvas){
   screen.needsUpdate=true
  }
  let t=0,last=0,spin=0,angle=0,sit=0,reach=0,previous=''
- const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  function draw(now){
   requestAnimationFrame(draw)
   if(document.hidden||gl.isContextLost()||now-last<32||!canvas.getClientRects().length)return
   const dt=Math.min(.06,(now-last)/1000);last=now
-  const still=reduced.matches||canvas.dataset.still==='true'
+  const still=canvas.dataset.still==='true'
   const m=canvas.dataset.mood||'idle'
   if(still&&previous===m)return
   t+=still?0:dt
@@ -155,8 +154,33 @@ function mount(canvas){
    arms[1].rotation.x=wand.visible?-1.43+.36*b:-1.65+1.34*Number(canvas.dataset.strike||0)
   }
   if(rocket.visible){body.rotation.z=.12;body.rotation.y=-.17;body.position.y=.21}
+  const gait=Math.sin(t*13)
+  if(m==='walk'||m==='climb'){
+   const climb=m==='climb',dir=Number(canvas.dataset.dir||1)
+   body.rotation.y=dir*(climb?1.05:.69)
+   body.rotation.z=dir*(-.09+.045*gait)
+   body.position.y=-.11+.105*Math.abs(gait)
+   for(let i=0;i<2;i++){
+    const stride=(i?1:-1)*gait
+    arms[i].rotation.z=(i?1:-1)*(climb?.76:.32)
+    arms[i].rotation.x=(climb?-1.98:-.24)+stride*.74
+    legs[i].rotation.x=(climb?-.75:-.15)-stride*.83
+   }
+  }
+  if(m==='fall'||m==='rise'){
+   const k=Number(canvas.dataset.tilt||0),dir=Number(canvas.dataset.dir||1)
+   body.rotation.set(-.12,dir*.24,-dir*k*1.54)
+   body.position.y=-.05-.26*k
+   head.rotation.z=dir*k*.13
+   for(let i=0;i<2;i++){
+    const s=i?1:-1
+    arms[i].rotation.z=s*(.4+(m==='fall'?1.3+gait*.48:.51)*Math.min(1,k*3))
+    arms[i].rotation.x=-.34-(m==='rise'?1.06*k:0)
+    legs[i].rotation.x=-.3+k*(-.45+s*gait*.7)
+   }
+  }
   body.scale.setScalar(rocket.visible?.8:hammer.visible||wand.visible?.86:1)
-  paint(m,!still&&t%3.81<.1,Math.round(8*Math.sin(t*1.28)))
+  paint(m==='fall'?'oops':m==='rise'?'wink':m,!still&&t%3.81<.1,Math.round(8*Math.sin(t*1.28)))
   renderer.render(scene,camera)
   canvas.classList.add('ready')
  }
