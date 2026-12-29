@@ -12,7 +12,7 @@ const sid=read('id')||id()
 save('id',sid)
 const trackingBlocked=navigator.globalPrivacyControl||navigator.doNotTrack==='1'
 root.innerHTML=`
-<link rel="stylesheet" href="assets/orbit.css?v=5">
+<link rel="stylesheet" href="assets/orbit.css?v=7">
 <button id="restore" hidden aria-label="Show Orbit">✦ Show Orbit</button>
 <div id="field" hidden><div id="bar"><strong>Catch Orbit</strong><b id="score"></b><span id="time"></span><button id="quit">Exit</button></div><div id="board"></div><p id="tip" aria-live="polite">Tap Orbit as many times as you can!</p></div>
 <button id="pet" aria-label="Chat with Orbit, Amit’s AI assistant" aria-expanded="false" aria-controls="panel" style="visibility:hidden">
@@ -416,14 +416,50 @@ function visible(el){
 // Copy only visible pixels into clipped, inert DOM fragments. Original controls retain focus and hit areas.
 const touched=new WeakMap()
 let hitOrder=0
+// Only page content may break. Measure a visible line rather than a full-width heading box.
+function canBreak(el){
+ return !!el?.closest('main,footer')&&!el.closest('header,nav,dialog,[hidden],.waiting,[inert]')&&
+  !el.matches(':hover,:focus-visible')&&!page('dialog[open],nav.open')
+}
+function aimAt(el){
+ if(!canBreak(el))return null
+ const r=el.getBoundingClientRect()
+ const ceiling=Math.max(74,Math.ceil(page('header').getBoundingClientRect().bottom)+2)
+ const dim=pet.getBoundingClientRect().width||size
+ const end=canvas.hammerEnd||{u:.83,v:.89}
+ const ayOffset=end.v*dim
+ const style=getComputedStyle(el)
+ if(r.width<8||r.height<8||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight-35||
+    r.top<ceiling||style.visibility!=='visible'||Number(style.opacity)<.96)return null
+ const solid=el.matches('.btn,.visual,.status,.project-link,.copy')||parseFloat(style.borderTopWidth)>0
+ let line=r
+ if(!solid){
+  const range=document.createRange()
+  range.selectNodeContents(el)
+  line=[...range.getClientRects()].find(rect=>rect.width>6&&rect.height>5&&rect.bottom>r.top&&rect.top<r.bottom)
+  if(!line)return null
+ }
+ const ty=solid?r.top+Math.min(3,r.height*.12):Math.max(r.top+2,line.top+line.height*.29)
+ const ay=ty-ayOffset
+ if(ay<ceiling||ay+dim>innerHeight-5)return null
+ const margin=Math.min(line.width*.24,Math.max(5,dim*.11))
+ const lo=line.left+margin,hi=line.right-margin
+ const desired=clamp(line.left+line.width*.62,lo,hi)
+ for(const side of [desired>innerWidth/2?1:-1,desired>innerWidth/2?-1:1]){
+  const offset=(side===1?end.u:1-end.u)*dim
+  const tx=clamp(desired,offset+2,innerWidth-dim+offset-2)
+  if(tx<lo||tx>hi)continue
+  const hit=document.elementFromPoint(tx,ty)
+  if(hit&&hit!==host&&!el.contains(hit)&&!hit.contains(el))continue
+  return {r,ax:tx-offset,ay,tx,ty,side,dim}
+ }
+ return null
+}
 function targets(type){
- const buttons='header a,header button,main a,main button,footer a,footer button'
- const text='h1,h2,h3,main p,main li,.status,.eyebrow,.location,.job strong,time,.skill>div:first-child,.skill strong,.llm,footer>span,.contact-row small,nav a,.body a,.socials a,.contact-row a,.out a,article button'
- return [...document.querySelectorAll(type==='buttons'?buttons:text)].filter(el=>{
-  if(el.matches(':hover,:focus-visible,.waiting')||el.closest('.waiting,[hidden]'))return false
-  const r=el.getBoundingClientRect()
-  return r.width>8&&r.height>8&&r.width<=innerWidth&&r.top>=0&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<innerHeight-38&&getComputedStyle(el).visibility==='visible'
- }).sort((a,b)=>(touched.get(a)||0)-(touched.get(b)||0))
+ const buttons='main a,main button,footer a,footer button'
+ const text='main h1,main h2,main h3,main p,main li,main .status,main .eyebrow,main .location,.job strong,main time,.skill>div:first-child,.skill strong,.llm,footer>span,.contact-row small,.body a,.socials a,.contact-row a,.out a,article button'
+ return [...document.querySelectorAll(type==='buttons'?buttons:text)].filter(el=>aimAt(el))
+  .sort((a,b)=>(touched.get(a)||0)-(touched.get(b)||0))
 }
 function pick(type){
  const list=targets(type)
@@ -459,14 +495,13 @@ function fragments(el,r){
  }
  return pieces
 }
-function impact(r,hammer){
+function impact(r,cx,cy){
  const layer=document.createElement('div')
  layer.className='damage'
  const h=r.height,w=r.width
  Object.assign(layer.style,{left:r.left+'px',top:r.top+'px',width:w+'px',height:h+'px'})
  root.append(layer)
- const cx=clamp(w-size*.12,0,w),cy=h*.36
- if(hammer){
+ {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.setAttribute('viewBox','0 0 '+w+' '+h)
   svg.setAttribute('width',w);svg.setAttribute('height',h)
@@ -504,22 +539,55 @@ function impact(r,hammer){
  }
  return layer
 }
-async function repair(el,token,hammer){
- const r=el.getBoundingClientRect(),overhead=r.top<size+68
- const ax=clamp(r.right-size*.94,0,innerWidth-size),ay=overhead?r.bottom+1:r.top-size*.91
+async function repair(el,token,heavy){
+ const plan=aimAt(el)
+ if(!plan)return
+ const {r,ax,ay,tx,ty,side}=plan
  if(!await fly(ax,ay,1050,token))return
- if(el.matches(':hover,:focus-visible')||Math.abs(el.getBoundingClientRect().top-r.top)>4)return
- mood(hammer?'hammer':'push')
+ function aligned(){
+  const current=aimAt(el)
+  return current&&current.side===side&&Math.abs(current.tx-tx)<1&&Math.abs(current.ty-ty)<1
+ }
+ if(!aligned())return
+ canvas.hammerSide=side
  canvas.dataset.strike='0'
- if(!await frame(710,k=>{
-  canvas.squat=.28*Math.sin(Math.PI*k)
-  canvas.dataset.strike=String(ease(k**3))
- },token))return
- const dust=impact(r,hammer)
- const shake=el.animate([0,-3,4,-2,1,0].map(d=>({transform:'translate('+d+'px,'+Math.abs(d)*.6+'px)'})),{duration:236})
- clean=()=>{shake.cancel();dust.remove()}
- sparks(r.right-12,r.top+5)
- if(!await frame(hammer?390:210,k=>{canvas.dataset.strike=String(1-.32*Math.sin(k*Math.PI));canvas.squat=.37*Math.sin(k*Math.PI)},token))return
+ mood('hammer')
+ let hit=null,flatTool=null
+ const flat=!canvas.classList.contains('ready')
+ if(flat){
+  flatTool=document.createElement('i')
+  flatTool.className='flatHammer'
+  flatTool.style.left=(tx-ax)+'px';flatTool.style.top=(ty-ay)+'px'
+  pet.append(flatTool)
+ }
+ const reset=()=>{canvas.onHammerContact=null;canvas.hammerSide=1;flatTool?.remove()}
+ clean=reset
+ const swing=k=>{
+  canvas.dataset.strike=String(k)
+  if(flatTool)flatTool.style.transform='scaleX('+side+') rotate('+(-80*(1-k))+'deg)'
+ }
+ if(!await frame(heavy?730:570,k=>swing(.99*ease(k**3)),token))return
+ if(!aligned()){reset();return}
+ // Contact is acknowledged by the renderer, after the hammer has actually been drawn.
+ canvas.onHammerContact=point=>{hit=point}
+ swing(1)
+ if(flat)hit={u:(tx-ax)/plan.dim,v:(ty-ay)/plan.dim}
+ const deadline=performance.now()+650
+ while(!hit&&performance.now()<deadline&&token===seq)await new Promise(requestAnimationFrame)
+ if(token!==seq)return
+ if(!hit||!aligned()){reset();return}
+ const rect=avatar.getBoundingClientRect()
+ const hx=rect.left+hit.u*rect.width,hy=rect.top+hit.v*rect.height
+ if(Math.hypot(hx-tx,hy-ty)>1.5){reset();return}
+ const dust=impact(r,hx-r.left,hy-r.top)
+ const shake=el.animate([0,-1,2,-1,0].map(d=>({transform:'translate('+d+'px,'+Math.abs(d)*.8+'px)'})),{duration:180})
+ const stop=()=>{reset();shake.cancel();dust.remove()}
+ clean=stop
+ el.addEventListener('pointerenter',interrupt);el.addEventListener('focusin',interrupt)
+ clean=()=>{stop();el.removeEventListener('pointerenter',interrupt);el.removeEventListener('focusin',interrupt)}
+ sparks(hx,hy,heavy?13:8)
+ if(!await frame(heavy?420:350,k=>swing(1-.33*ease(clamp((k-.17)/.72,0,1))),token))return
+ reset()
  dust.querySelector('svg')?.remove()
  const pieces=fragments(el,r)
  const mask=el.animate([{opacity:0},{opacity:0}],{duration:5500,fill:'forwards'})
@@ -527,8 +595,8 @@ async function repair(el,token,hammer){
   mask.cancel();dust.remove();pieces.forEach(p=>p.part.remove())
   el.removeEventListener('pointerenter',interrupt);el.removeEventListener('focusin',interrupt)
  }
- clean=restore;el.addEventListener('pointerenter',interrupt);el.addEventListener('focusin',interrupt)
- sparks(r.right-12,r.top+5)
+ clean=restore
+ sparks(hx,hy)
  let prev=0
  const draw=(p,f)=>p.part.style.transform='translate('+p.x*f+'px,'+p.y*f+'px) rotate('+p.angle*f+'deg)'
  mood('oops')
@@ -550,7 +618,7 @@ async function repair(el,token,hammer){
   canvas.squat=.65*(1-ease(k));pieces.forEach((p,i)=>draw(p,1-ease(clamp(k*1.26-i*.038,0,1))))
   move(ax,ay+46*(1-ease(k)))
  },token))return
- restore();clean=()=>{};sparks(r.right-9,r.top,7)
+ restore();clean=()=>{};sparks(hx,hy,7)
  mood('wink');bubble('Fixed it!',860)
  await frame(850,()=>{},token)
 }

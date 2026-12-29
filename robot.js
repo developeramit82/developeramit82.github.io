@@ -11,7 +11,7 @@ function mount(canvas){
  const group=(parent,x=0,y=0,z=0)=>{
   const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g
  }
- const body=group(scene,0,-.04),head=group(body,0,.54)
+ const mirror=group(scene),body=group(mirror,0,-.04),head=group(body,0,.54)
  const pearl=new T.MeshStandardMaterial({color:0xe3eeff,metalness:.21,roughness:.24})
  const ink=new T.MeshStandardMaterial({color:0x131f40,metalness:.35,roughness:.31})
  const violet=new T.MeshStandardMaterial({color:0x7659ed,metalness:.3,roughness:.26})
@@ -70,6 +70,33 @@ function mount(canvas){
  part(hammer,0,0,.33,.08,.08,.72,violet)
  part(hammer,0,0,.91,.48,.226,.22,ink,new T.CylinderGeometry(1,1,2,20)).rotation.z=Math.PI/2
  for(const s of [-1,1])part(hammer,s*.425,0,.91,.113,.25,.25,mint)
+ // The handle points along local Z and the center of the striking face lies on +X.
+ const contact=group(hammer,.538,0,.91)
+ const malletBasis=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
+  new T.Vector3(0,-1,0),new T.Vector3(0,0,-1),new T.Vector3(1,0,0)
+ ))
+ const wrist=new T.Quaternion(),zAxis=new T.Vector3(0,0,1),point=new T.Vector3()
+ function strikePose(k){
+  body.rotation.set(0,0,.08-.21*k)
+  body.position.y=-.025-.115*k
+  body.scale.setScalar(.85)
+  mirror.scale.x=canvas.hammerSide||1
+  arms[1].rotation.set(0,0,1.74-1.14*k)
+  arms[0].rotation.set(-.18,0,-.42-.79*k)
+  // Compensate shoulder rotation so the flat face lands parallel to the surface.
+  wrist.setFromAxisAngle(zAxis,1.43*(1-k)-body.rotation.z-arms[1].rotation.z)
+  hammer.quaternion.copy(wrist).multiply(malletBasis)
+  for(const [i,leg] of legs.entries())leg.rotation.set(-.12-.25*k,0,(i?1:-1)*.23+.12*k)
+ }
+ function projectedContact(){
+  contact.getWorldPosition(point).project(camera)
+  return {u:(point.x+1)/2,v:(1-point.y)/2}
+ }
+ camera.updateMatrixWorld()
+ strikePose(1)
+ canvas.hammerEnd=projectedContact()
+ body.scale.setScalar(1);body.rotation.set(0,0,0);body.position.y=-.04
+ arms.forEach(a=>a.rotation.set(0,0,0))
  const wand=group(arms[1],0,-.71,.16)
  part(wand,0,0,.4,.05,.05,.72,ink)
  const star=new T.Shape()
@@ -161,6 +188,7 @@ function mount(canvas){
   }
   const d=m==='dance'?1:0,w=m==='wave'?1:0,b=Math.sin(t*10)
   rocket.visible=m==='rocket'
+  mirror.scale.x=1
   hammer.visible=m==='hammer'
   wand.visible=m==='star'
   flame.scale.x=.63+.17*Math.sin(t*31)
@@ -179,9 +207,9 @@ function mount(canvas){
    legs[i].rotation.x=-.23-sit*1.32+s*(.16+.33*sit+.38*d)*Math.sin(t*(d?10:4))
    legs[i].rotation.z=s*.14
   })
-  if(hammer.visible||wand.visible){
+  if(wand.visible){
    arms[1].rotation.z=1.37
-   arms[1].rotation.x=wand.visible?-1.43+.36*b:-1.65+1.34*Number(canvas.dataset.strike||0)
+   arms[1].rotation.x=-1.43+.36*b
   }
   if(rocket.visible){body.rotation.z=.12;body.rotation.y=(canvas.flightDir||1)*.24;body.position.y=.21}
   for(const leg of legs){leg.position.y=-1.27;leg.position.z=0}
@@ -234,19 +262,21 @@ function mount(canvas){
   if(m==='sleep')head.rotation.x=.32
   if(m==='cool')head.rotation.z=.16
   if(m==='lift'||m==='hammer'||m==='push')head.rotation.x=.25
-  if(m==='hammer'){
-   const strength=Number(canvas.dataset.strike||0)
-   body.rotation.z=.1-.36*strength
-   arms[1].rotation.z=1.34-.9*strength
-   arms[0].rotation.z=-.42-strength*.79
-   arms[1].rotation.x=-2.12+2.94*strength
+  if(hammer.visible){
+   strikePose(Number(canvas.dataset.strike||0))
+   head.rotation.y=.32;head.rotation.z=-.05
   }
-  const blend=still?1:1-Math.exp(-dt*(m==='hammer'?29:17))
+  const blend=still||hammer.visible?1:1-Math.exp(-dt*17)
   joints.forEach((j,i)=>{poses[i].slerp(j.quaternion,blend);j.quaternion.copy(poses[i])})
   previousY+=(body.position.y-previousY)*blend;body.position.y=previousY
   const face=canvas.reaction||({fall:'oops',rise:'wink',spin:'dizzy',lift:'focused',push:'focused',sit:'shy',walk:'curious'})[m]||m
   paint(face,!still&&t%3.81<.11,Math.round(14*lookX+5*Math.sin(t*1.28)))
   renderer.render(scene,camera)
+  if(hammer.visible&&canvas.dataset.strike==='1'&&canvas.onHammerContact){
+   const hit=canvas.onHammerContact
+   canvas.onHammerContact=null
+   hit(projectedContact())
+  }
   canvas.classList.add('ready')
  }
  canvas.addEventListener('webglcontextlost',()=>canvas.classList.remove('ready'))
