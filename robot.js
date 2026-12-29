@@ -84,6 +84,9 @@ function mount(canvas){
  }
  const bg=pen.createLinearGradient(0,40,0,270)
  bg.addColorStop(0,'#31476b');bg.addColorStop(.46,'#07172b');bg.addColorStop(1,'#142842')
+ const joints=[body,head,...legs,...arms]
+ const poses=joints.map(j=>j.quaternion.clone())
+ let lookX=0,lookY=0,bend=0,previousY=0
  let faceKey=''
  function paint(mood,blink,side){
   const key=mood+blink+side
@@ -99,10 +102,31 @@ function mount(canvas){
    c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(x-w,y);c.quadraticCurveTo(x,y+h,x+w,y);c.stroke()
   }
   for(const s of [-1,1]){
-   const x=256+s*73+side,y=149
+   const x=256+s*71+side,y=149
    oval(x+23*s,185,23,9,'#fa91ba')
    c.shadowColor='#38ffee';c.shadowBlur=14
-   if(blink||mood==='wink'&&s===1||['dance','laugh','wave'].includes(mood))arc(x,153,21,-42,13,'#76ffed')
+   const cyan='#76ffed'
+   if(blink||mood==='sleep')arc(x,150,23,blink?0:14,10,cyan)
+   else if(mood==='dizzy'){
+    c.strokeStyle=cyan;c.lineWidth=8;c.beginPath()
+    for(let i=0;i<42;i++)c.lineTo(x+i*.72*Math.sin(i*.32),y+i*.72*Math.cos(i*.32))
+    c.stroke()
+   }else if(mood==='star'||mood==='sparkle'||mood==='rocket'){
+    c.font='bold 78px Arial';c.fillStyle='#ffe674';c.fillText('★',x,153)
+   }else if(mood==='cool'){
+    c.fillStyle='#071324';c.strokeStyle=cyan;c.lineWidth=7
+    c.beginPath();c.roundRect(x-44,127,88,46,[4,4,22,22]);c.fill();c.stroke()
+    arc(256+side,137,27,-4,6,cyan);arc(x,145,10,-4,5,'#adc3ed')
+   }else if(mood==='think'||mood==='curious'){
+    oval(x,147,s===1?22:17,s===1?35:23,cyan)
+    arc(x,101+(s===1?-4:8),20,-15,7,cyan)
+   }else if(mood==='focused'||mood==='hammer'||mood==='climb'){
+    oval(x,153,18,22,cyan)
+    c.beginPath();c.moveTo(x-s*28,132);c.lineTo(x+s*28,110);c.strokeStyle=cyan;c.lineWidth=9;c.stroke()
+   }else if(mood==='sad'||mood==='worried'){
+    oval(x,151,15,20,cyan);arc(x-s*7,122,19,-13,7,cyan)
+    if(mood==='sad')oval(x+s*12,184,6,13,'#70bdff')
+   }else if(mood==='shy'||mood==='giggle'||mood==='wink'&&s===1||['dance','laugh','wave'].includes(mood))arc(x,153,23,-42,13,cyan)
    else if(mood==='love'){c.fillStyle='#ff8cb3';c.font='bold 76px Arial';c.fillText('♥',x,154)}
    else{
     oval(x,y,19,mood==='oops'?38:32,'#55ffe8')
@@ -110,7 +134,12 @@ function mount(canvas){
    }
    c.shadowBlur=0
   }
-  if(mood==='oops'||mood==='think')oval(256+side,189,12,14,'#a0fdfa')
+  if(['oops','think','dizzy','sleep'].includes(mood))oval(256+side,189,13,17,'#a0fdfa')
+  else if(mood==='laugh'||mood==='dance'||mood==='giggle'){
+   oval(256+side,194,28,21,'#fff');oval(256+side,201,22,14,'#ff97be')
+  }else if(['worried','sad'].includes(mood))arc(256+side,197,19,-28,9,'#acfaff')
+  else if(mood==='shy'||mood==='love'){arc(245+side,187,10,15,7,'white');arc(266+side,187,10,15,7,'white')}
+  else if(mood==='focused'||mood==='hammer')arc(256+side,189,15,0,9,'white')
   else arc(256+side,181,22,31,9,'#a1fff4')
   screen.needsUpdate=true
  }
@@ -143,6 +172,7 @@ function mount(canvas){
   head.rotation.y=.12*Math.sin(t*1.36)
   aerial.rotation.z=-.2+.09*Math.sin(t*4)+d*.25*b
   arms.forEach((a,i)=>{
+   a.rotation.y=0
    const s=i?1:-1
    a.rotation.z=s*(.44+.12*Math.sin(t*3)+d*(1.11+s*.87*b)+(i?w*(1.73+.36*b):0))
    a.rotation.x=-.24-reach*1.39-d*.5-(m==='think'&&!i?1.75:0)
@@ -153,18 +183,24 @@ function mount(canvas){
    arms[1].rotation.z=1.37
    arms[1].rotation.x=wand.visible?-1.43+.36*b:-1.65+1.34*Number(canvas.dataset.strike||0)
   }
-  if(rocket.visible){body.rotation.z=.12;body.rotation.y=-.17;body.position.y=.21}
-  const gait=Math.sin(t*13)
+  if(rocket.visible){body.rotation.z=.12;body.rotation.y=(canvas.flightDir||1)*.24;body.position.y=.21}
+  for(const leg of legs){leg.position.y=-1.27;leg.position.z=0}
+  const gait=Math.sin(m==='walk'&&canvas.stride!=null?canvas.stride:t*13)
   if(m==='walk'||m==='climb'){
    const climb=m==='climb',dir=Number(canvas.dataset.dir||1)
-   body.rotation.y=dir*(climb?1.05:.69)
+   body.rotation.y=dir*(climb?1.05:.94)
    body.rotation.z=dir*(-.09+.045*gait)
-   body.position.y=-.11+.105*Math.abs(gait)
+   body.position.y=-.1+.077*(1-gait*gait)
    for(let i=0;i<2;i++){
     const stride=(i?1:-1)*gait
     arms[i].rotation.z=(i?1:-1)*(climb?.76:.32)
     arms[i].rotation.x=(climb?-1.98:-.24)+stride*.74
     legs[i].rotation.x=(climb?-.75:-.15)-stride*.83
+    if(!climb){
+     const forward=(i?1:-1)*Math.cos(canvas.stride??t*13)
+     legs[i].position.y+=Math.max(0,forward)*.23-.09*gait*gait
+     legs[i].position.z+=stride*.28
+    }
    }
   }
   if(m==='fall'||m==='rise'){
@@ -180,7 +216,36 @@ function mount(canvas){
    }
   }
   body.scale.setScalar(rocket.visible?.8:hammer.visible||wand.visible?.86:1)
-  paint(m==='fall'?'oops':m==='rise'?'wink':m,!still&&t%3.81<.1,Math.round(8*Math.sin(t*1.28)))
+  const follow=1-Math.exp(-dt*10)
+  lookX+=((canvas.lookX||0)-lookX)*follow
+  lookY+=((canvas.lookY||0)-lookY)*follow
+  bend+=((canvas.squat||0)-bend)*follow
+  head.rotation.x=lookY*.24+.12*bend
+  head.rotation.y+=lookX*.48
+  head.rotation.z+=m==='curious'?.25:m==='shy'?-.19:0
+  body.position.y-=bend*.26
+  legs.forEach(l=>l.rotation.x-=bend*.9)
+  if(rocket.visible){
+   rocket.scale.x=(canvas.flightDir||1)*(.82+.18*(canvas.thrust||0))
+   body.rotation.z=(canvas.pitch||0)
+   flame.scale.x*=.4+(canvas.thrust||0)
+  }
+  if(m==='shy'||m==='giggle')arms.forEach((a,i)=>a.rotation.set(-1.97,(i?1:-1)*-.34,(i?1:-1)*.19))
+  if(m==='sleep')head.rotation.x=.32
+  if(m==='cool')head.rotation.z=.16
+  if(m==='lift'||m==='hammer'||m==='push')head.rotation.x=.25
+  if(m==='hammer'){
+   const strength=Number(canvas.dataset.strike||0)
+   body.rotation.z=.1-.36*strength
+   arms[1].rotation.z=1.34-.9*strength
+   arms[0].rotation.z=-.42-strength*.79
+   arms[1].rotation.x=-2.12+2.94*strength
+  }
+  const blend=still?1:1-Math.exp(-dt*(m==='hammer'?29:17))
+  joints.forEach((j,i)=>{poses[i].slerp(j.quaternion,blend);j.quaternion.copy(poses[i])})
+  previousY+=(body.position.y-previousY)*blend;body.position.y=previousY
+  const face=canvas.reaction||({fall:'oops',rise:'wink',spin:'dizzy',lift:'focused',push:'focused',sit:'shy',walk:'curious'})[m]||m
+  paint(face,!still&&t%3.81<.11,Math.round(14*lookX+5*Math.sin(t*1.28)))
   renderer.render(scene,camera)
   canvas.classList.add('ready')
  }
